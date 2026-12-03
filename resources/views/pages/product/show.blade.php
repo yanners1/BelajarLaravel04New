@@ -1,49 +1,49 @@
 @extends('layouts.master')
 
 @section('content')
-<h1>Daftar produk kami</h1>
+<h1>Daftar Kategori</h1>
 <hr>
-<a href="/product/addProduct" class="btn btn-primary mb-3">Tambah Data</a>
+@if (session('message'))
+    <div class="alert alert-success">{{ session('message') }}</div>
+@endif
 <div class="card">
     <div class="card-header">
-        Produk Kami
-    </div>
-    <div class="alert alert-primary">
-        <b>Nama Toko : </b> {{$data_toko['nama_toko']}}
-        <br>
-        <b>Alamat Toko : </b> {{$data_toko['alamat_toko']}}
-        <br>
-        <b>Status Toko : </b> {{$data_toko['status_toko']}}
+        Kategori Kami
     </div>
     <div class="card-body">
         <table class="table table-striped table-bordered">
-    <thead>
+            <thead>
                 <tr>
                     <th scope="col">No</th>
-                    <th scope="col">Nama Produk</th>
-                    <th scope="col">Stok</th>
-                    <th scope="col">Harga</th>
+                    <th scope="col">Nama Kategori</th>
                     <th scope="col">Deskripsi</th>
                     <th scope="col">Aksi</th>
                 </tr>
             </thead>
             <tbody>
-                @foreach ($data_produk as $item)
+                @forelse ($kategori as $item)
                 <tr>
-                    <th scope="row">{{$loop->iteration}}</th>
-                    <td>{{$item->name_product}}</td>
-                    {{-- Soal 1: ganti 3 nilai hardcode di bawah (stok, harga, deskripsi) dengan data dari database --}}
-                    <td>19</td>
-                    <td>Rp. 96.000</td>
-                    <td>Teh Inggris yang dikemas dalam 100gram.</td>
+                    <th scope="row">{{ ($kategori->perPage() * ($kategori->currentPage() - 1)) + $loop->iteration }}</th>
+                    <td>{{ $item->category_name }}</td>
+                    <td>{{ $item->description }}</td>
                     <td>
-                        <button type="button" class="btn btn-danger">Delete</button>
                         <button type="button" class="btn btn-warning">Edit</button>
+                        <button type="button" class="btn btn-danger">Hapus</button>
                     </td>
                 </tr>
-                @endforeach
+                @empty
+                <tr>
+                    <td colspan="4" class="text-center">Data yang anda cari tidak ada</td>
+                </tr>
+                @endforelse
             </tbody>
         </table>
+        <div>
+            {{ $kategori->links('pagination::bootstrap-5') }}
+            Halaman : {{ $kategori->currentPage() }} <br />
+            Jumlah Data: {{ $kategori->total() }} <br />
+            Data Per Halaman : {{ $kategori->perPage() }} <br />
+        </div>
     </div>
 </div>
 @endsection
