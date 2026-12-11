@@ -1,116 +1,151 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Controller;
+use App\Http\Resources\ProductResource;
 use App\Models\Product;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 
-class ProductController extends Controller
+class ProductApiController extends Controller
 {
-    public function index()
+    /**
+     * GET /api/products
+     * Mengambil seluruh data produk beserta relasi kategori menggunakan ProductResource.
+     */
+    public function index(): JsonResponse
     {
-        $data_toko = [
-            'nama_toko'   => 'Tulis Nama Kamu',
-            'alamat_toko' => 'Jl. Terus Jadian Kagak',
-            'status_toko' => 'Belum Pasti'
-        ];
+        $products = Product::with('category')->orderBy('id_product', 'desc')->get();
 
-        $data_product = Product::orderBy('id_product', 'desc')->paginate(10);
-
-        return view('pages.product.show', [
-            'data_toko'   => $data_toko,
-            'data_produk' => $data_product,
-        ]);
+        return response()->json([
+            'success'    => true,
+            'message'    => 'Daftar data produk berhasil diambil',
+            'total_data' => $products->count(),
+            'data'       => ProductResource::collection($products),
+        ], 200);
     }
 
-    public function addProduct()
+    /**
+     * POST /api/products
+     * Memvalidasi input JSON dan menyimpan data produk baru ke database.
+     */
+    public function store(Request $request): JsonResponse
     {
-        return view('pages.product.addProduct');
-    }
-
-    public function store(Request $request)
-    {
-        $request->validate([
-            'name_product'  => 'required|min:4|max:20',
+        $validator = Validator::make($request->all(), [
+'name_product'  => 'required|min:4|max:50',
             'stock_product' => 'required|integer|min:0',
             'price_product' => 'required|integer|min:0',
-            'desc_product'  => 'required',
-        ], [
-            'name_product.min'       => 'Nama produk minimal 4 karakter.',
-            'name_product.max'       => 'Nama produk maksimal 20 karakter.',
-            'name_product.required'  => 'Nama produk wajib diisi.',
-            'stock_product.required' => 'Stok produk wajib diisi.',
-            'stock_product.integer'  => 'Stok produk harus berupa angka bulat.',
-            'stock_product.min'      => 'Stok produk tidak boleh kurang dari 0.',
-            'price_product.required' => 'Harga produk wajib diisi.',
-            'price_product.integer'  => 'Harga produk harus berupa angka bulat.',
-            'price_product.min'      => 'Harga produk tidak boleh kurang dari 0.',
-            'desc_product.required'  => 'Deskripsi produk wajib diisi.',
+            'desc_product'  => 'required|string',
+            'id_category'   => 'required|exists:category_product,id_category',
         ]);
 
-        Product::create([
-            'name_product'  => $request->name_product,
-            'stock_product' => $request->stock_product,
-            'price_product' => $request->price_product,
-            'desc_product'  => $request->desc_product,
-            'id_category'   => rand(1, 3),
-        ]);
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validasi data produk gagal',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
 
-        return redirect('/product')->with('message', 'Data Berhasil Ditambahkan');
+        $product = Product::create($validator->validated());
+        $product->load('category');
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Data produk berhasil ditambahkan',
+            'data'    => new ProductResource($product),
+        ], 201);
     }
 
-    public function show($id)
+    /**
+     * GET /api/products/{id}
+     * Mengambil detail 1 produk berdasarkan primary key (id_product).
+     */
+    public function show($id): JsonResponse
     {
-        $produk_detail = Product::findOrFail($id);
+        $product = Product::with('category')->find($id);
 
-        return view('pages.product.detail', [
-            'detail_produk' => $produk_detail
-        ]);
+        if (!$product) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Data produk dengan ID ' . $id . ' tidak ditemukan',
+                'data'    => null,
+            ], 404);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Detail data produk berhasil diambil',
+            'data'    => new ProductResource($product),
+        ], 200);
     }
 
-    public function edit($id)
+    /**
+     * PUT / PATCH /api/products/{id}
+     * Memperbarui data produk berdasarkan primary key (id_product).
+     */
+    public function update(Request $request, $id): JsonResponse
     {
-        $data_product = Product::findOrFail($id);
+        $product = Product::find($id);
 
-        return view('pages.product.editProduct', [
-            'updated_produk' => $data_product,
+        if (!$product) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Data produk dengan ID ' . $id . ' tidak ditemukan',
+                'data'    => null,
+            ], 404);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'name_product'  => 'sometimes|required|min:4|max:50',
+            'stock_product' => 'sometimes|required|integer|min:0',
+'price_product' => 'sometimes|required|integer|min:0',
+            'desc_product'  => 'sometimes|required|string',
+            'id_category'   => 'sometimes|required|exists:category_product,id_category',
         ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validasi perubahan data produk gagal',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $product->update($validator->validated());
+        $product->load('category');
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Data produk berhasil diperbarui',
+            'data'    => new ProductResource($product),
+        ], 200);
     }
 
-    public function update($id, Request $request)
+    /**
+     * DELETE /api/products/{id}
+     * Menghapus data produk berdasarkan primary key (id_product).
+     */
+    public function destroy($id): JsonResponse
     {
-        $request->validate([
-            'name_product'  => 'required|min:4|max:20',
-            'stock_product' => 'required|integer|min:0',
-            'price_product' => 'required|integer|min:0',
-            'desc_product'  => 'required',
-        ], [
-            'name_product.min'       => 'Nama produk minimal 4 karakter.',
-            'name_product.max'       => 'Nama produk maksimal 20 karakter.',
-            'name_product.required'  => 'Nama produk wajib diisi.',
-            'stock_product.required' => 'Stok produk wajib diisi.',
-            'stock_product.integer'  => 'Stok produk harus berupa angka bulat.',
-            'stock_product.min'      => 'Stok produk tidak boleh kurang dari 0.',
-            'price_product.required' => 'Harga produk wajib diisi.',
-            'price_product.integer'  => 'Harga produk harus berupa angka bulat.',
-            'price_product.min'      => 'Harga produk tidak boleh kurang dari 0.',
-            'desc_product.required'  => 'Deskripsi produk wajib diisi.',
-        ]);
+        $product = Product::find($id);
 
-        Product::findOrFail($id)->update([
-            'name_product'  => $request->name_product,
-            'stock_product' => $request->stock_product,
-            'price_product' => $request->price_product,
-            'desc_product'  => $request->desc_product,
-        ]);
+        if (!$product) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Data produk dengan ID ' . $id . ' tidak ditemukan',
+                'data'    => null,
+            ], 404);
+        }
 
-        return redirect('/product')->with('message', 'Data Berhasil Diupdate');
-    }
+        $nama = $product->name_product;
+        $product->delete();
 
-    public function destroy($id)
-    {
-        Product::findOrFail($id)->delete();
-
-        return redirect('/product')->with('message', 'Data Berhasil Dihapus');
+        return response()->json([
+            'success' => true,
+            'message' => 'Produk "' . $nama . '" berhasil dihapus',
+        ], 200);
     }
 }
